@@ -24,7 +24,7 @@ Use a single domain context. See `docs/agents/domain.md`.
 - Keep changes small. Run relevant checks and report exact commands and outcomes. Never claim unrun checks passed.
 - Keep secrets and sensitive data out of issues, logs, and commits.
 
-Use `monitor.py` and its example CSV inputs as the public workflow. Check drift thresholds against `config/monitoring_config.yaml` and distinguish statistical drift from measured model degradation.
+Use `monitor.py` and its example CSV inputs as the public workflow. Check `monitor.py` defaults against `config/monitoring_config.yaml`. Verify which settings the code actually reads before changing thresholds. Distinguish statistical drift from measured model degradation.
 
 ## Skill source
 
