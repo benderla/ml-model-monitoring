@@ -63,3 +63,62 @@ def test_cli_reports_invalid_input(tmp_path):
     assert result.returncode == 2
     assert "prediction" in result.stderr
     assert "Traceback" not in result.stderr
+
+
+def test_cli_uses_selected_configuration(tmp_path):
+    baseline = write_predictions(tmp_path / "baseline.csv", [0.0] * 20)
+    current = write_predictions(tmp_path / "current.csv", [0.1] * 20)
+    config = tmp_path / "config.yaml"
+    config.write_text("drift_detection:\n  statistical_test: ks_test\n  mean_threshold: 0.5\n  p_value_threshold: 0\n")
+    result = subprocess.run(
+        [sys.executable, "monitor.py", "--baseline", baseline, "--input", current, "--config", str(config)],
+        capture_output=True, text=True,
+    )
+    assert result.returncode == 0
+    assert "Drift Detected: NO" in result.stdout
+
+
+def test_mean_or_ks_can_flag_drift(tmp_path, capsys):
+    baseline = write_predictions(tmp_path / "baseline.csv", [0.0, 0.0])
+    current = write_predictions(tmp_path / "current.csv", [0.1, 0.1])
+    check_drift(baseline, current)
+    output = capsys.readouterr().out
+    assert "Mean Drift Detected: YES" in output
+    assert "KS Drift Detected: NO" in output
+    assert "Drift Detected: YES" in output
+
+
+def test_invalid_configuration_is_rejected(tmp_path):
+    from src.monitoring.config import load_thresholds
+
+    config = tmp_path / "invalid.yaml"
+    for content in [
+        "drift_detection: {}",
+        "drift_detection: {statistical_test: ks_test, mean_threshold: -1, p_value_threshold: 0.05}",
+        "drift_detection: {statistical_test: unknown, mean_threshold: 0.1, p_value_threshold: 0.05}",
+    ]:
+        config.write_text(content)
+        with pytest.raises(ValueError):
+            load_thresholds(config)
+
+
+def test_ks_only_can_flag_drift(tmp_path, capsys):
+    baseline = write_predictions(tmp_path / "baseline.csv", [0.0, 2.0] * 30)
+    current = write_predictions(tmp_path / "current.csv", [1.0] * 60)
+    check_drift(baseline, current)
+    output = capsys.readouterr().out
+    assert "Mean Drift Detected: NO" in output
+    assert "KS Drift Detected: YES" in output
+    assert "Drift Detected: YES" in output
+
+
+def test_python_default_uses_configuration(tmp_path, monkeypatch, capsys):
+    import monitor
+
+    config = tmp_path / "config.yaml"
+    config.write_text("drift_detection: {statistical_test: ks_test, mean_threshold: 0.5, p_value_threshold: 0}")
+    monkeypatch.setattr(monitor, "DEFAULT_CONFIG", config)
+    baseline = write_predictions(tmp_path / "baseline.csv", [0.0] * 20)
+    current = write_predictions(tmp_path / "current.csv", [0.1] * 20)
+    monitor.check_drift(baseline, current)
+    assert "Drift Detected: NO" in capsys.readouterr().out

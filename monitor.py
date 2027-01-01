@@ -1,9 +1,10 @@
 import argparse
-import math
 
 import numpy as np
 import pandas as pd
 from scipy.stats import ks_2samp
+
+from src.monitoring.config import DEFAULT_CONFIG, load_thresholds, validate_thresholds
 
 
 def read_predictions(path):
@@ -19,11 +20,12 @@ def read_predictions(path):
     return values
 
 
-def check_drift(baseline_path, new_path, mean_threshold=0.05, p_value_threshold=0.05):
-    if not math.isfinite(mean_threshold) or mean_threshold < 0:
-        raise ValueError("mean_threshold must be finite and nonnegative")
-    if not math.isfinite(p_value_threshold) or not 0 <= p_value_threshold <= 1:
-        raise ValueError("p_value_threshold must be between 0 and 1")
+def check_drift(baseline_path, new_path, mean_threshold=None, p_value_threshold=None):
+    if mean_threshold is None or p_value_threshold is None:
+        default_mean, default_p = load_thresholds(DEFAULT_CONFIG)
+        mean_threshold = default_mean if mean_threshold is None else mean_threshold
+        p_value_threshold = default_p if p_value_threshold is None else p_value_threshold
+    validate_thresholds(mean_threshold, p_value_threshold)
 
     baseline = read_predictions(baseline_path)
     new = read_predictions(new_path)
@@ -52,8 +54,10 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--baseline", required=True)
     parser.add_argument("--input", required=True)
+    parser.add_argument("--config", default=DEFAULT_CONFIG)
     args = parser.parse_args()
     try:
-        check_drift(args.baseline, args.input)
+        mean, p_value = load_thresholds(args.config)
+        check_drift(args.baseline, args.input, mean, p_value)
     except (OSError, ValueError) as exc:
         parser.error(str(exc))
