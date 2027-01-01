@@ -1,23 +1,37 @@
 import argparse
+import math
+
+import numpy as np
 import pandas as pd
 from scipy.stats import ks_2samp
 
 
-def check_drift(baseline_path, new_path, mean_threshold=0.05, p_value_threshold=0.05):
-    baseline = pd.read_csv(baseline_path)["prediction"]
-    new = pd.read_csv(new_path)["prediction"]
+def read_predictions(path):
+    frame = pd.read_csv(path)
+    if "prediction" not in frame:
+        raise ValueError("CSV must contain a prediction column")
+    try:
+        values = pd.to_numeric(frame["prediction"], errors="raise").astype(float)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("prediction values must be numeric") from exc
+    if len(values) < 2 or not np.isfinite(values).all():
+        raise ValueError("prediction must contain at least two finite values")
+    return values
 
+
+def check_drift(baseline_path, new_path, mean_threshold=0.05, p_value_threshold=0.05):
+    if not math.isfinite(mean_threshold) or mean_threshold < 0:
+        raise ValueError("mean_threshold must be finite and nonnegative")
+    if not math.isfinite(p_value_threshold) or not 0 <= p_value_threshold <= 1:
+        raise ValueError("p_value_threshold must be between 0 and 1")
+
+    baseline = read_predictions(baseline_path)
+    new = read_predictions(new_path)
     baseline_mean = baseline.mean()
     new_mean = new.mean()
-
-    baseline_std = baseline.std()
-    new_std = new.std()
-
     mean_shift = new_mean - baseline_mean
-    std_shift = new_std - baseline_std
-
+    std_shift = new.std() - baseline.std()
     ks_statistic, p_value = ks_2samp(baseline, new)
-
     mean_drift = abs(mean_shift) > mean_threshold
     ks_drift = p_value < p_value_threshold
     drift_detected = mean_drift or ks_drift
@@ -39,5 +53,7 @@ if __name__ == "__main__":
     parser.add_argument("--baseline", required=True)
     parser.add_argument("--input", required=True)
     args = parser.parse_args()
-
-    check_drift(args.baseline, args.input)
+    try:
+        check_drift(args.baseline, args.input)
+    except (OSError, ValueError) as exc:
+        parser.error(str(exc))
