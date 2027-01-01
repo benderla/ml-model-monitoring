@@ -38,3 +38,15 @@ threshold boundaries and configuration selection.
 The default `requirements.txt` uses the pinned CI lock and excludes Pillow and notebook tools. 
 
 Research and plotting dependencies are optional. Install `requirements-research.in` in a separate virtual environment when working with notebooks. These tools may install Pillow. Avoid processing untrusted images in that environment until the upstream advisory is resolved. See [the advisory](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9) and issue #8.
+
+## Integration example
+
+The [network detection demo](https://github.com/benderla/network-attack-detection/blob/main/docs/synthetic-integration-validation.md) runs this CLI on synthetic API scores. Drift detection alone does not measure accuracy or trigger a deployed alert.
+
+### Machine-readable drift output
+
+Add `--format json` to the monitor command for a single JSON object.
+Schema version 1 includes `drift_detected`, `mean_drift`, `ks_drift`,
+the means and shifts, and the KS statistic and p-value. The default remains
+human-readable text. Invalid input exits with status 2. Drift is a signal
+for review and does not establish model quality or trigger retraining.
