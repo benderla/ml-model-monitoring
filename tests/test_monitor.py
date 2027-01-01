@@ -122,3 +122,20 @@ def test_python_default_uses_configuration(tmp_path, monkeypatch, capsys):
     current = write_predictions(tmp_path / "current.csv", [0.1] * 20)
     monitor.check_drift(baseline, current)
     assert "Drift Detected: NO" in capsys.readouterr().out
+
+
+def test_cli_json_contract(tmp_path):
+    import json
+
+    baseline = write_predictions(tmp_path / "baseline.csv", [0.1] * 20)
+    current = write_predictions(tmp_path / "current.csv", [0.9] * 20)
+    result = subprocess.run(
+        [sys.executable, "monitor.py", "--baseline", baseline, "--input", current, "--format", "json"],
+        capture_output=True, text=True, check=True,
+    )
+    report = json.loads(result.stdout)
+    assert report["schema_version"] == 1
+    assert report["drift_detected"] is True
+    assert report["mean_drift"] is True
+    assert report["baseline_mean"] == pytest.approx(0.1)
+    assert report["current_mean"] == pytest.approx(0.9)
