@@ -177,3 +177,11 @@ Baseline → New Data → Drift Detection → Alert → Investigation → Retrai
 6. Model reviewed and updated
 
 This mirrors real-world ML operations where monitoring feeds directly into model lifecycle management.
+
+
+## Test and validate
+
+Install `requirements.txt` and run `python -m pytest -q`. The monitor expects
+at least two finite numeric values in a `prediction` column in each CSV.
+Invalid input exits with a message. The CLI currently uses the defaults in
+`monitor.py`; it does not load `config/monitoring_config.yaml`.
